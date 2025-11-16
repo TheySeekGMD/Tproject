@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>T — Social</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Material+Icons" rel="stylesheet">
+
+<style>
+    body {
+        margin: 0;
+        background: #000;
+        color: #fff;
+        font-family: 'Inter', sans-serif;
+        overflow: hidden;
+    }
+
+    #app {
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .screen {
+        width: 100%;
+        height: 100%;
+        display: none;
+    }
+
+    .active {
+        display: block;
+    }
+
+    .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: 15px;
+        padding: 20px;
+        text-align: center;
+    }
+
+    input {
+        width: 90%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 2px solid #fff;
+        background: #000;
+        outline: none;
+        color: white;
+        font-size: 16px;
+        margin-top: 5px;
+    }
+
+    button {
+        background: #000;
+        padding: 12px 20px;
+        border-radius: 12px;
+        border: 2px solid white;
+        font-size: 17px;
+        color: white;
+        font-weight: 600;
+        width: 90%;
+        cursor: pointer;
+        transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    button:hover {
+        transform: scale(1.05);
+    }
+
+    #feed {
+        overflow-y: scroll;
+        scroll-snap-type: y mandatory;
+        height: 100%;
+    }
+
+    .post {
+        scroll-snap-align: start;
+        min-height: 100vh;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 20px;
+        border-bottom: 1px solid #333;
+        padding-top: 80px;
+    }
+
+    .avatar {
+        width: 55px;
+        height: 55px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 25px;
+        font-weight: 700;
+        color: #fff;
+        flex-shrink: 0;
+        background: #555;
+    }
+
+    .postHeader {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .like-btn {
+        font-size: 40px;
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid white;
+        background: #000;
+        margin-top: 10px;
+        cursor: pointer;
+        transition: transform 0.3s ease, background 0.3s ease;
+    }
+
+    .like-btn.liked {
+        transform: scale(1.2);
+        background: #ff0033;
+        color: #fff;
+    }
+
+    #newPostScreen textarea {
+        width: 90%;
+        height: 200px;
+        padding: 15px;
+        border-radius: 12px;
+        border: 2px solid white;
+        background: #000;
+        resize: none;
+        font-size: 16px;
+        outline: none;
+        color: white;
+    }
+
+    #topBar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        padding: 15px 20px;
+        background: rgba(0,0,0,0.8);
+        display: flex;
+        justify-content: space-between;
+        z-index: 9999;
+    }
+
+    .commentBox {
+        margin-top: 30px;
+    }
+
+    .comment {
+        margin-top: 10px;
+        padding: 10px;
+        background: #111;
+        border-radius: 10px;
+        border: 1px solid #444;
+    }
+
+</style>
+</head>
+<body>
+
+<div id="app">
+
+    <!-- LOGIN -->
+    <div id="loginScreen" class="screen active">
+        <div class="center">
+            <h2>Login</h2>
+            <input id="loginUser" placeholder="Username">
+            <input id="loginPass" placeholder="Password" type="password">
+            <button onclick="login()">Login</button>
+            <button onclick="showRegister()">Register</button>
+        </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="registerScreen" class="screen">
+        <div class="center">
+            <h2>Register</h2>
+            <input id="regUser" placeholder="Username">
+            <input id="regPass" placeholder="Password" type="password">
+            <button onclick="register()">Create Account</button>
+            <button onclick="showLogin()">Back</button>
+        </div>
+    </div>
+
+    <!-- FEED -->
+    <div id="feedScreen" class="screen">
+        <div id="topBar">
+            <button onclick="openNewPost()">Add Post</button>
+            <button onclick="logout()" style="border-color:#ff0033; color:#ff0033">Logout</button>
+        </div>
+        <div id="feed"></div>
+    </div>
+
+    <!-- NEW POST -->
+    <div id="newPostScreen" class="screen">
+        <div class="center">
+            <h2>New Post</h2>
+            <textarea id="postText" placeholder="Write something..."></textarea>
+            <button onclick="submitPost()">Publish</button>
+            <button onclick="openFeed()">Back</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+// Элементы
+const feed = document.getElementById("feed");
+const postText = document.getElementById("postText");
+const loginUser = document.getElementById("loginUser");
+const loginPass = document.getElementById("loginPass");
+const regUser = document.getElementById("regUser");
+const regPass = document.getElementById("regPass");
+
+const db = "https://tproject-b5c6f-default-rtdb.firebaseio.com/";
+
+// Генерация случайного цвета аватарки
+function randomColor(){
+    const colors = ["#ff5555","#ff9800","#00bcd4","#4caf50","#9c27b0","#e91e63","#3f51b5"];
+    return colors[Math.floor(Math.random()*colors.length)];
+}
+
+// Создание аватарки (одна буква ника)
+function genAvatarData(username){
+    if(!username) return { color: "#555", letter: "?" };
+    return {
+        color: randomColor(),
+        letter: username[0].toUpperCase()
+    };
+}
+
+function showScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+function showLogin(){ showScreen("loginScreen"); }
+function showRegister(){ showScreen("registerScreen"); }
+function openFeed(){ loadFeed(); showScreen("feedScreen"); }
+function openNewPost(){ showScreen("newPostScreen"); }
+
+function login(){
+    let u = loginUser.value.trim();
+    let p = loginPass.value.trim();
+    if(!u || !p) return alert("Enter username and password");
+
+    fetch(db+"users/"+u+".json")
+        .then(r=>r.json())
+        .then(d=>{
+            if(d && d.pass === p){
+                localStorage.setItem("user",u);
+                openFeed();
+            } else alert("Invalid login");
+        });
+}
+
+function register(){
+    let u = regUser.value.trim();
+    let p = regPass.value.trim();
+    if(!u || !p) return alert("Enter username and password");
+
+    let avatar = genAvatarData(u);
+
+    fetch(db+"users/"+u+".json",{
+        method:"PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            pass:p,
+            avatarColor: avatar.color,
+            avatarLetter: avatar.letter
+        })
+    }).then(()=>{
+        localStorage.setItem("user",u);
+        openFeed();
+    });
+}
+
+function logout(){
+    localStorage.removeItem("user");
+    showLogin();
+}
+
+// Публикация нового поста
+function submitPost(){
+    let u = localStorage.getItem("user");
+    let txt = postText.value.trim();
+    if(!txt) return;
+
+    let id = Date.now();
+    fetch(db+"posts/"+id+".json",{
+        method:"PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            user:u,
+            text:txt,
+            likes:0
+        })
+    }).then(()=>{
+        postText.value="";
+        openFeed();
+    });
+}
+
+// Лайк поста с анимацией
+function likePost(id, btn){
+    let u = localStorage.getItem("user");
+
+    fetch(db+"likes/"+id+"/"+u+".json")
+    .then(r=>r.json())
+    .then(d=>{
+        if(d) return;
+
+        fetch(db+"likes/"+id+"/"+u+".json",{
+            method:"PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(true)
+        });
+
+        fetch(db+"posts/"+id+".json")
+        .then(r=>r.json())
+        .then(p=>{
+            p.likes = p.likes ? p.likes + 1 : 1;
+            fetch(db+"posts/"+id+".json",{
+                method:"PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(p)
+            });
+            btn.classList.add("liked");
+            setTimeout(()=>btn.classList.remove("liked"), 500);
+
+            loadFeed();
+        });
+    });
+}
+
+// Добавление комментария
+function addComment(postId){
+    let u = localStorage.getItem("user");
+    let text = document.getElementById("commentInput_"+postId).value.trim();
+    if(!text) return;
+
+    let cid = Date.now();
+
+    fetch(db+"comments/"+postId+"/"+cid+".json",{
+        method:"PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            user:u,
+            text:text
+        })
+    }).then(()=>loadFeed());
+}
+
+// Загрузка комментариев
+function loadComments(postId, container){
+    fetch(db+"comments/"+postId+".json")
+        .then(r=>r.json())
+        .then(com=>{
+            container.innerHTML = "";
+            if(!com) return;
+
+            Object.keys(com).sort((a,b)=>a-b).forEach(cid=>{
+                let c = com[cid];
+                let div = document.createElement("div");
+                div.className = "comment";
+                div.innerHTML = `<b>@${c.user || "?"}</b><br>${c.text || ""}`;
+                container.appendChild(div);
+            });
+        });
+}
+
+// Загрузка всех постов
+function loadFeed(){
+    fetch(db+"posts.json")
+        .then(r=>r.json())
+        .then(d=>{
+            feed.innerHTML="";
+            if(!d) return;
+
+            Object.keys(d).sort((a,b)=>b-a).forEach(id=>{
+                let p = d[id];
+
+                fetch(db+"users/"+p.user+".json")
+                .then(r=>r.json())
+                .then(user=>{
+                    let avatarLetter = user?.avatarLetter ? user.avatarLetter : (p.user ? p.user[0].toUpperCase() : "?");
+                    let avatarColor = user?.avatarColor ? user.avatarColor : randomColor();
+
+                    let div = document.createElement("div");
+                    div.className="post";
+
+                    let cBoxId = "comments_"+id;
+                    let inputId = "commentInput_"+id;
+
+                    div.innerHTML = `
+                        <div class="postHeader">
+                            <div class="avatar" style="background:${avatarColor}">${avatarLetter}</div>
+                            <h2>@${p.user || "Unknown"}</h2>
+                        </div>
+
+                        <p style="font-size:20px">${p.text || ""}</p>
+
+                        <div class="like-btn" onclick="likePost('${id}', this)">
+                            <span class="material-icons">favorite</span>
+                        </div>
+                        <span style="opacity:0.7">Likes: ${p.likes || 0}</span>
+
+                        <div class="commentBox">
+                            <input id="${inputId}" placeholder="Write a comment...">
+                            <button onclick="addComment('${id}')">Send</button>
+                            <div id="${cBoxId}"></div>
+                        </div>
+                    `;
+
+                    feed.appendChild(div);
+
+                    let commentContainer = document.getElementById(cBoxId);
+                    loadComments(id, commentContainer);
+                });
+            });
+        });
+}
+
+if(localStorage.getItem("user")) openFeed();
+</script>
+
+</body>
+</html>
